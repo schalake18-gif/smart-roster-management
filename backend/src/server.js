@@ -1,0 +1,12 @@
+require('dotenv').config();
+const express=require('express');const cors=require('cors');
+const {employees,brands,processes,pods}=require('./seed');const {generateRoster,validateRoster}=require('./scheduler');
+const app=express();app.use(cors({origin:process.env.CLIENT_ORIGIN||true}));app.use(express.json());
+let latestRoster=null;
+app.get('/api/health',(_,res)=>res.json({ok:true,service:'Smart Roster API'}));
+app.get('/api/overview',(_,res)=>res.json({employees:employees.length,brands:brands.length,pods:pods.length,processes:processes.length,coverageGaps:latestRoster?.conflicts.length??0}));
+app.get('/api/employees',(_,res)=>res.json(employees));app.get('/api/brands',(_,res)=>res.json(brands));app.get('/api/pods',(_,res)=>res.json(pods));app.get('/api/processes',(_,res)=>res.json(processes));
+app.post('/api/roster/generate',(req,res)=>{const {year,month,holidays=[],leave=[],weeklyOffOverrides={}}=req.body; if(!year||!month||month<1||month>12)return res.status(400).json({message:'Provide a valid year and month (1-12).'});latestRoster=generateRoster({year:Number(year),month:Number(month),holidays,leave,weeklyOffOverrides});res.json(latestRoster);});
+app.post('/api/roster/validate',(req,res)=>res.json({conflicts:validateRoster(req.body.roster)}));
+app.get('/api/roster/latest',(_,res)=>latestRoster?res.json(latestRoster):res.status(404).json({message:'Generate a roster first.'}));
+const port=process.env.PORT||5000;app.listen(port,()=>console.log(`Smart Roster API listening on ${port}`));
